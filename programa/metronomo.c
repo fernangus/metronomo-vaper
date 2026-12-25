@@ -143,8 +143,9 @@ static uint32_t milivoltios(void) {                    /* 0 = no se ha podido me
   R(ADC+0x28) = 1u<<12; R(ADC+0x308) |= 1u<<22;        /* referencia interna de 1,2 V */
   R(ADC+0x08) |= 1u<<31;
   for (g = 0; (R(ADC+0x08) >> 31) && g < 20000; g++) { }
-  R(ADC+0x08) |= 1u; espera(2);
+  espera(1);
   for (n = 0; n < 20; n++) {
+    R(ADC+0x08) |= 1u; espera(2);                      /* el ADC se apaga solo tras cada lectura */
     R(ADC) = 0x1Fu; R(ADC+0x08) |= 4u;
     for (g = 0; !(R(ADC) & 4u) && g < 5000; g++) { }
     if (g >= 5000) { s = 0; break; }
@@ -154,8 +155,10 @@ static uint32_t milivoltios(void) {                    /* 0 = no se ha podido me
   R(RCC+0x40) &= ~(1u<<20);
   return s < 16000u ? 0 : (1200u * 4096u * 16u) / s;
 }
+#define SIN_MEDIDA 255u                                 /* solo se ve el %, sin numero */
 static uint32_t porciento(uint32_t mv) {
-  if (!mv || mv >= 4050u) return mv ? 100u : 0u;
+  if (!mv) return SIN_MEDIDA;
+  if (mv >= 4050u) return 100u;
   return mv <= 3200u ? 0u : ((mv - 3200u) * 2u) / 17u;
 }
 static void pita(uint32_t acento) {
@@ -195,8 +198,9 @@ static void pinta(uint32_t carga, uint32_t solo) {
   ensena();
 }
 static void pinta_bateria(uint32_t pc, uint32_t carga, uint32_t paso) {
-  uint32_t n = carga ? paso : (pc + 16u) / 17u;
-  limpia(); numero(pc); luz(0x12);
+  uint32_t n = carga ? paso : pc == SIN_MEDIDA ? 0u : (pc + 16u) / 17u;
+  limpia(); luz(0x12);
+  if (pc != SIN_MEDIDA) numero(pc);
   if (carga) luz(0x11);
   for (uint32_t i = 0; i < n && i < 6; i++) { luz(0x21 - i); luz(0x2A - i); }
   ensena();
